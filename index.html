@@ -67,8 +67,12 @@
   #ending .fin{font-size:14px;color:var(--ink)}
   #ending .rank{font-size:13px;color:var(--muted)}
   #ending button{margin-top:6px;background:#222a3a;border:1px solid var(--line);color:var(--ink);
-       padding:10px 18px;border-radius:10px;cursor:pointer;font-size:13.5px}
+       padding:10px 18px;border-radius:10px;cursor:pointer;font-size:13.5px;font-family:inherit}
   #ending button:hover{border-color:var(--gold);color:var(--gold)}
+  #ending button.primary{background:linear-gradient(180deg,#243047,#1a2235);
+       border-color:var(--gold);color:var(--gold);font-weight:800;
+       box-shadow:0 0 0 3px rgba(255,213,74,.12)}
+  #ending button.primary:hover{background:#2a3550;color:#fff}
 </style>
 </head>
 <body>
@@ -352,9 +356,11 @@ function showEnding(){
   e.innerHTML='';
   const h=document.createElement('h2'); h.textContent='― 추궁 종료 ―';
   const f=document.createElement('div'); f.className='fin'; f.textContent='최종 신용도 '+score;
+  const next=document.createElement('button'); next.className='primary'; next.textContent='다음으로 →';
+  next.addEventListener('click',()=>{ window.location.href='https://anjaeheung.github.io/finale/'; });
   const btn=document.createElement('button'); btn.textContent='처음부터 다시';
   btn.addEventListener('click',()=>location.reload());
-  e.appendChild(h); e.appendChild(f); e.appendChild(btn);
+  e.appendChild(h); e.appendChild(f); e.appendChild(next); e.appendChild(btn);
   e.style.display='flex';
   e.scrollIntoView({behavior:'smooth'});
 }
