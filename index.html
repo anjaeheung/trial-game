@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>추궁 — 우리들의 결론</title>
+<style>
+  :root{
+    --bg:#0c0e13; --panel:#151823; --line:#2a3040; --ink:#e9ecf2; --muted:#8b93a6;
+    --mina:#5fb4ff; --toki:#ff6b6b; --tsuki:#7ee0c0; --gold:#ffd54a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:radial-gradient(130% 100% at 50% 0%,#171b27 0%,var(--bg) 60%);
+    color:var(--ink);
+    font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;
+    display:flex;flex-direction:column;align-items:center;height:100%;overflow:hidden;
+  }
+  #top{width:100%;max-width:720px;display:flex;align-items:center;justify-content:space-between;
+       padding:12px 18px 8px;gap:12px}
+  #top h1{margin:0;font-size:16px;letter-spacing:2px;color:#dfe3ea;font-weight:700}
+  #scorebar{display:flex;align-items:center;gap:8px;background:#171b27;border:1px solid var(--line);
+       border-radius:999px;padding:5px 12px;transition:box-shadow .2s}
+  #scorebar.flash{box-shadow:0 0 0 2px var(--gold)}
+  #scorebar .lab{font-size:11px;color:var(--muted)}
+  #scoreNum{font-size:15px;font-weight:800;color:var(--gold);min-width:18px;text-align:center}
+
+  #stage{width:100%;max-width:720px;flex:1;display:flex;flex-direction:column;
+         min-height:0;padding:0 14px 10px;cursor:pointer}
+  #log{flex:1;overflow-y:auto;padding:10px 4px 6px;display:flex;flex-direction:column;gap:12px;
+       scroll-behavior:smooth}
+  .row{display:flex}
+  .row.L{justify-content:flex-start}
+  .row.R{justify-content:flex-end}
+  .row.C{justify-content:center}
+  .bubble{position:relative;max-width:82%;background:var(--panel);border:1px solid var(--line);
+          border-left:4px solid var(--line);border-radius:12px;padding:10px 14px;
+          animation:rise .22s ease}
+  .row.R .bubble{border-left:1px solid var(--line);border-right:4px solid var(--line)}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .bubble .name{font-size:12px;font-weight:800;margin-bottom:3px}
+  .bubble .txt{font-size:15px;line-height:1.65;color:#eef1f6;white-space:pre-wrap}
+  .badge{display:inline-block;margin-top:8px;font-size:12px;font-weight:800;
+         padding:3px 9px;border-radius:999px}
+  .badge.up{background:rgba(126,224,192,.16);color:#7ee0c0;border:1px solid #2f6f5d}
+  .badge.down{background:rgba(255,107,107,.16);color:#ff8585;border:1px solid #7a3636}
+  .sys{font-size:12px;color:var(--muted);background:#12151e;border:1px dashed var(--line);
+       padding:4px 12px;border-radius:999px}
+
+  #choices{display:none;flex-direction:column;gap:8px;padding:8px 4px 4px}
+  .choice{width:100%;text-align:left;background:#1b2030;border:1px solid var(--line);
+       color:var(--ink);padding:13px 16px;border-radius:11px;cursor:pointer;font-size:14.5px;
+       font-family:inherit;transition:border-color .12s,transform .06s}
+  .choice:hover{border-color:var(--gold);color:#fff}
+  .choice:active{transform:scale(.99)}
+  .choice::before{content:"▶";color:var(--gold);font-size:11px;margin-right:9px}
+
+  #hint{height:22px;text-align:center;color:var(--muted);font-size:12px;
+        padding-top:2px;user-select:none;animation:pulse 1.4s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.4}50%{opacity:.9}}
+
+  #ending{display:none;flex-direction:column;align-items:center;gap:10px;
+          padding:18px;margin:8px 0;background:linear-gradient(180deg,#1a1f2c,#141823);
+          border:1px solid var(--line);border-radius:14px;text-align:center}
+  #ending h2{margin:0;font-size:20px;color:var(--gold)}
+  #ending .fin{font-size:14px;color:var(--ink)}
+  #ending .rank{font-size:13px;color:var(--muted)}
+  #ending button{margin-top:6px;background:#222a3a;border:1px solid var(--line);color:var(--ink);
+       padding:10px 18px;border-radius:10px;cursor:pointer;font-size:13.5px}
+  #ending button:hover{border-color:var(--gold);color:var(--gold)}
+</style>
+</head>
+<body>
+  <div id="top">
+    <h1>추궁 &mdash; 우리들의 결론</h1>
+    <div id="scorebar"><span class="lab">신용도</span><span id="scoreNum">0</span></div>
+  </div>
+
+  <div id="stage">
+    <div id="log"></div>
+    <div id="ending"></div>
+    <div id="choices"></div>
+    <div id="hint">▼ 클릭하여 계속</div>
+  </div>
+
+<script>
+/* ============================================================
+   시나리오 데이터 — 여기만 고치면 대사/선택지가 바뀝니다.
+   {s:"화자", t:"대사"}  = 대사 한 줄
+   {choice:[ {label, score, reply:[{s,t}...]} ]} = 선택지
+   ============================================================ */
+const STORY = [
+ {s:"미나토", t:`순서를 따라 설명하겠습니다.`},
+ {s:"미나토", t:`먼저, 당신은…… 오두막에서 빠져나와야만 했습니다.`},
+ {s:"미나토", t:`하지만 그것 자체는 어렵지 않았을 겁니다.`},
+ {s:"미나토", t:`구속구는 처음부터 느슨하게 착용해 두었다면 간단히 풀 수 있습니다. 문제는 그게 아닙니다.`},
+ {s:"미나토", t:`문제는 유일한 출입구에서 어떻게 탈출한 것인가.`},
+ {s:"미나토", t:`오두막의 문은 '라이브 방송으로 상시 감시되고 있었다'고 생각했습니다만…… 정말 그랬을까요?`},
+ {s:"미나토", t:`방송을 하던 사람은 이쵸우 렌지 씨입니다. 그는 조금…… 덜렁대는 사람이지요.`},
+ {s:"미나토", t:`실제로 녹화 영상을 확인해 보니, 그는 오두막 주변을 서성거리며 카메라를 움직였고, 때로는 전혀 다른 방향을 비추고 있었습니다.`},
+ {s:"미나토", t:`즉, 계속해서 입구를 비추고 있었다고는 말하기 어렵습니다.`},
+ {s:"토키토", t:`잠깐. 너, 라이브 방송을 보긴 본 건가? 그럴 시간은 없었다. 그리고 조금만 움직였더라도 오두막의 출입구 근처였겠지.`},
+ {s:"토키토", t:`아니면 뭐야, 창고 뒤에라도 있었다는 걸 증명할 수 있는가?`},
+ {choice:[
+   {label:"증명할 수 있다", score:0, reply:[]},
+   {label:"증명할 수 없다", score:0, goto:"afterEscape", reply:[{s:"미나토", t:`증명할 수는 없어요…… 하지만 출구 근처에 없었을 가능성은 있습니다.`}]},
+   {label:"그런 건 아무래도 상관없다", score:0, goto:"afterEscape", reply:[{s:"미나토", t:`그런 건 아무래도 좋습니다.`}]},
+ ]},
+ {s:"토키토", t:`흥, 그렇다면 그 증명을 당장 해봐!`},
+ {choice:[
+   {label:"시청자에게 증언을 받는다", score:+1, reply:[
+     {s:"미나토", t:`시청자에게 조사해 달라고 하면 돼요. 지금부터 라이브 방송을 다시 돌려보면 뒤쪽으로 간 장면이 반드시 있을 거예요.`},
+     {s:"미나토", t:`여러분의 힘을 합치면…… 봐봐요, 지금 클립이 올라오네요. 그는 뒷편에 간 적이 있어요.`}]},
+   {label:"경비원에게 이쵸우 렌지에 관한 증언을 듣는다", score:-1, reply:[
+     {s:"미나토", t:`경비 스태프의 증언으로는…… 증명할 수 없을 것 같습니다……`}]},
+   {label:"이쵸우 렌지에게 새에 관한 증언을 듣는다", score:+1, reply:[
+     {s:"미나토", t:`이쵸우 렌지 씨는 직박구리가 창고의 작은 창문에서 날아올랐다고 했어요. 그가 작은 창문을 볼 수 있는 위치에 있었다는 것.`},
+     {s:"미나토", t:`그 자체가 이쵸우 렌지 씨가 뒷편에 있었다는 증거가 됩니다.`}]},
+ ]},
+ {id:"afterEscape", s:"미나토", t:`출입할 시간은 충분히 있었습니다. 밖으로 나가는 것도, 돌아오는 것도 가능했던 겁니다.`},
+ {s:"미나토", t:`……혹은, 애당초 그가 공범이었다는 가설도 완전히 부정할 수는 없지요.`},
+ {s:"미나토", t:`결국 '오두막에서 나올 수 있었는가'라는 수수께끼는 이것으로 해결됩니다.`},
+ {s:"미나토", t:`다음으로, [달 안에서 나타났다]는 수수께끼로 넘어가죠.`},
+ {s:"미나토", t:`공연이 시작되고 곧바로, 저는 피해자인 카키자키 리코 씨와 조정실에서 만났습니다.`},
+ {s:"미나토", t:`그녀는 스마트폰을 들고 이쵸우 렌지 씨의 방송에 대해 제게 알려주었습니다.`},
+ {s:"미나토", t:`하지만 그 직후, 무대 위에 매달린 달에서 그녀의 시체가 나타났습니다……`},
+ {s:"미나토", t:`즉, 그녀는 공연 중에 '달 안'으로 들어간 것이 됩니다.`},
+ {s:"토키토", t:`어떻게 그런 일이 가능하다고 말하는 거지?`},
+ {choice:[
+   {label:"시설을 전부 알고 있으니까", score:-1, goto:"afterMoon", reply:[
+     {s:"미나토", t:`시설을 전부 알고 있었기 때문이죠. 캣워크부터 어떻게든 숨길 수 있는 시간을 만들어 낸 겁니다.`}]},
+   {label:"스태프로 잠입할 수 있었으니까", score:0, goto:"afterMoon", reply:[
+     {s:"미나토", t:`스태프로 잠입할 수 있었기 때문에 시간을 유효하게 활용할 수 있었던 거겠죠.`}]},
+   {label:"무대 전환이 있었으니까", score:+1, reply:[
+     {s:"미나토", t:`연극 중 몇 분 동안 막이 닫히는 [무대 전환] 장면이 있었습니다. 이 타이밍에는 막이 닫혀 객석에서 달이 보이지 않거든요.`}]},
+ ]},
+ {s:"토키토", t:`잠깐, 그 논리대로라면 [장면 전환] 중 달을 움직인 것이 된다. 그런데도 아무도 눈치채지 못했다? 증명할 수 있나?`},
+ {choice:[
+   {label:"스태프에게 증언을 요구한다", score:+1, goto:"afterMoon", reply:[
+     {s:"미나토", t:`스태프 씨, 무대 전환 중에 머리 위를 쳐다보시나요? ……아, 바빠서 볼 여유가 없다고요? 감사합니다. 이걸로 답변이 되셨나요?`}]},
+   {label:"쿠레바야시 씨에게 증언을 요구한다", score:+1, goto:"afterMoon", reply:[
+     {s:"미나토", t:`쿠레바야시 씨는 조정실에 있었습니다. 장면 전환 중에도 무대 뒤 영상을 보고 있었을 거예요. 맞죠?`},
+     {s:"미나토", t:`쿠레바야시 씨가 저쪽에서 끄덕이며 맞다고 하시네요. ……아, 스태프들은 바빠서 볼 시간이 없다고요? 감사합니다. 이걸로 답변이 되셨나요?`}]},
+   {label:"증거품으로 반론", score:0, reply:[
+     {s:"미나토", t:`당연히 증거물이 있죠.`}]},
+ ]},
+ {s:"토키토", t:`그렇다면 어디 한번 보여줘 봐!`},
+ {choice:[
+   {label:"칼", score:-2, reply:[{s:"미나토", t:`칼…… 이 어디 있더라……`}]},
+   {label:"달", score:0, reply:[{s:"미나토", t:`달이 움직이는 건 조용하거든요. 소리가 나지 않는 한 위를 볼 일도 없습니다.`}]},
+   {label:"CCTV", score:+2, reply:[
+     {s:"미나토", t:`CCTV예요. 위를 보고 있던 사람이 있는지 확인하면 되잖아요.`},
+     {s:"미나토", t:`애초에 스태프들은 [무대 전환]으로 바쁘고 모자를 쓰고 있어요. 위를 보기 편할 것 같나요?`}]},
+ ]},
+ {id:"afterMoon", s:"미나토", t:`어찌 됐든, 그녀는 캣워크로 올라가 조작반으로 달을 상승시켜 캣워크에 위치시킨 뒤, 전원을 끄고 달을 열었습니다. 그리고 스스로 그 안으로 몸을 숨겼다……`},
+ {s:"미나토", t:`그렇게 생각하면 모든 것이 이어집니다.`},
+ {s:"미나토", t:`……하지만 여기서 단 하나 문제가 남습니다. 그녀가 달에 들어갈 수는 있어도, 조작반을 만질 수는 없습니다.`},
+ {s:"미나토", t:`달에 전원을 넣어 다시 닫을 수가 없는 겁니다.`},
+ {s:"미나토", t:`게다가 달을 원래 높이로 되돌리는 것은, 자기 자신이 내부에 있는 이상 불가능합니다.`},
+ {s:"토키토", t:`그게 어쨌다는 거야!`},
+ {choice:[
+   {label:"달을 혼자서 되돌리는 방법이 있었다", score:-1, retry:true, reply:[{s:"미나토", t:`(이건 너무 막 나가는 거 같은데…… 다시 생각해 보자.)`}]},
+   {label:"스태프 중에 달을 움직일 수 있었던 사람은 없다", score:+1, reply:[]},
+   {label:"조작반에 장치를 설치했다", score:-1, retry:true, reply:[{s:"미나토", t:`(이건 너무 막 나가는 거 같은데…… 다시 생각해 보자.)`}]},
+ ]},
+ {s:"미나토", t:`하지만 오늘 무대 스태프는 아무도 달을 조작하지 않았다고 증언했어요. 카메라 영상도 전환 중에 자리를 떠난 스태프도 없고.`},
+ {s:"미나토", t:`이 모순을 어떻게 풀 것인가.`},
+ {s:"미나토", t:`……그것을 풀 열쇠가 되는 것이 바로 당신뿐입니다. 카키자키 린고 씨.`},
+ {s:"미나토", t:`당신은 성형 등으로 외모를 바꾸고 타인으로서 극장에 잠입해 있었습니다.`},
+ {s:"미나토", t:`연습에도 참가했었기에 스태프용 모자도 가지고 있었죠.`},
+ {s:"미나토", t:`캣워크에는 감시 카메라가 없습니다.`},
+ {s:"미나토", t:`…당신이라면 직원용 통로를 통해 누구에게도 의심받지 않고 캣워크로 올라갈 수 있었을 겁니다.`},
+ {s:"토키토", t:`내가 잠입해 있었다고? 그런 건 금방 들통날 거야.`},
+ {choice:[
+   {label:"스태프 판별은 불가능", score:+1, reply:[
+     {s:"미나토", t:`스태프에게 들었는데, 스태프 모자는 얼굴이 잘 안 보이게 돼서 평이 좋지 않다는군요. 모자를 쓰고 있었으면 들키지 않았을 거예요.`}]},
+   {label:"연기로 얼버무렸다", score:0, reply:[
+     {s:"미나토", t:`당신은 단역이라고 해도 배우죠. 시청자들도 당신의 움직임에 시선을 고정하고 있어, 그런 인물이라면 존재감을 지우거나 스태프인 척 연기도 간단하겠죠?`}]},
+   {label:"경비원으로 변장했다", score:-1, retry:true, reply:[
+     {s:"미나토", t:`(이건 좀 다를 수도 있다. 공연 중에 캣워크 가긴 힘들겠지…… 다시 생각해 보자.)`}]},
+ ]},
+ {s:"미나토", t:`……그리고, 마지막 수수께끼는 살해 수단입니다. 카키자키 리코 씨는 칼에 찔려 목숨을 잃었습니다.`},
+ {s:"미나토", t:`흉기는 무대에서 사용되는 모조칼을 개조한 것. ……하지만, 실제 칼날처럼 날카로워 사람을 죽이기에 충분한 것이었습니다.`},
+ {s:"토키토", t:`잠깐만. 살의를 품고 칼을 겨누면 보통 피해자는 비명을 지르며 도망칠 것이다!`},
+ {choice:[
+   {label:"피해자는 살해당할 생각이었다", score:-1, reply:[
+     {s:"미나토", t:`그녀는 죽음을 각오하고 있었다거나 비명을 지르지 않았을 가능성도 있습니다.`}]},
+   {label:"피해자는 칼을 보지 않았다", score:+1, reply:[
+     {s:"미나토", t:`피해자는 달 속에 있었기 때문에 꼼짝도 할 수 없는 데다, 칼 같은 건 보였을 리가 없어요.`}]},
+   {label:"사실은 비명을 지르고 싶었다", score:0, reply:[
+     {s:"미나토", t:`사실은 비명을 지르고 있었을지도 모릅니다. 하지만 그 목소리는 아래에 있는 스태프에게 닿지 않았을 수도 있죠.`}]},
+ ]},
+ {s:"미나토", t:`달의 구조에 주목해 주십시오. ……저 달은 전자석으로 붙어 있지만, 완전히 밀착되어 있는 것은 아닙니다. 틈새가 있습니다.`},
+ {s:"미나토", t:`그리고 무대 뒷면에 해당하는 부분부터 그 갈라진 틈으로 개조된 얇은 칼날을 찔러 넣을 수 있습니다.`},
+ {s:"미나토", t:`당신은 캣워크로 올라가, 그녀가 달 안으로 들어가는 것을 스태프인 척하며 도왔습니다. 그리고 그녀가 달 내부에 갇혀 있는 상태에서 밀실째로 꿰뚫어……`},
+ {s:"미나토", t:`칼날이 나온 부분을 왼쪽이나 오른쪽 어느 한쪽으로 굽히듯이 꺾었습니다. 실제로 전환 중에 '금속음'을 들었다는 스태프의 증언도 있습니다…….`},
+ {s:"미나토", t:`그것은 칼이 부러지는 소리였겠지요. 사체는 달에 숨겨졌습니다. 흐르는 피는 달의 곡선 부분이 받아냈습니다. 객석에서는 당연히 알 수 없죠.`},
+ {s:"토키토", t:`그럼 칼 손잡이 부분은 어떻게 한 거지?`},
+ {choice:[
+   {label:"무대 위에 놓을 타이밍이 있었다", score:+1, reply:[
+     {s:"미나토", t:`당신은 의미 없이 무대 위에 온 적이 있죠. 시체 발견 후 저와 첫 대화를 했을 때요. 그때 저는 절망하며 눈을 감고 있었습니다만,`},
+     {s:"미나토", t:`그때 무대 위에 몰래 뒀다고 생각한다면 일부러 온 이유도 설명할 수 있을 것 같군요.`}]},
+   {label:"스태프의 움직임을 보고 무대 전환 시 아래로 떨어트렸다", score:0, reply:[
+     {s:"미나토", t:`전환이 끝날 무렵 아래로 떨어트렸어요. 달 아래에는 피해자가 떨어졌을 때를 대비해 매트를 관객석에서 보이지 않는 형태로 준비해 뒀죠.`},
+     {s:"미나토", t:`사람이 떨어져도 다치지 않도록 만들어진 건데, 칼을 떨어트려도 어떻게든 되지 않을까요?`}]},
+   {label:"달 속에 끼워 넣었다", score:-1, reply:[
+     {s:"미나토", t:`달 속에 억지로 끼워 넣은 거예요. 어떻게든 넣었겠죠.`}]},
+ ]},
+ {s:"미나토", t:`하지만 잊어서는 안 될 것이 있습니다. 이 공연은 '첫날'이었습니다.`},
+ {s:"미나토", t:`관객은 물론, 이 공연의 스태프 이외에는 전체 모습을 알 수 없습니다. 그 '달의 구조'를 이해하고 있던 인간은 극히 일부에 불과했습니다.`},
+ {s:"미나토", t:`하지만 피해자의 가족이자 출연 예정이었던…… 그런 당신이라면, 이 트릭을 성립시킬 지식과 기회를 가지고 있었습니다.`},
+ {s:"토키토", t:`그 추리들은 중요한 점을 놓치고 있다. 이 범행은 피해자가 달에 들어가는 순간을 확인해야만 가능하지.`},
+ {s:"토키토", t:`들어간 순간을 확인하지 않으면 찌르는 위치를 검토할 수 없기 때문이다.`},
+ {s:"토키토", t:`하지만 평소라면 피해자는 공연 시작 전에 달에 들어가 있다. 이걸 어떻게 설명할 거지?`},
+ {choice:[
+   {label:"지금 하신 말, 다시 한번 말해보시겠어요?", score:+2, reply:[
+     {s:"미나토", t:`평소라면 피해자는 공연 시작 전에 달에 들어가 있다? ……왜 그걸 당신이 알고 있는 거죠. 당신은 우리가 조사하는 걸 보지도 않았을 텐데.`},
+     {s:"미나토", t:`그걸 아는 건 스태프뿐. 본인이 직접 범인이라고 말하셨네요?`}]},
+   {label:"피해자에게 라이브의 존재를 알렸다", score:+1, reply:[
+     {s:"미나토", t:`당신은 스태프로 분장하여 라이브 방송을 하고 있다고 피해자에게 전했군요.`},
+     {s:"미나토", t:`그렇게 해서 다른 바쁜 스태프들을 대신해, 공연 시작 전 쿠레바야시 씨에게 얘기하러 간 걸 거예요.`}]},
+   {label:"감으로 찔렀다", score:0, reply:[
+     {s:"미나토", t:`어쩌다 운 좋게 한 번에 찌른 거겠죠.`}]},
+ ]},
+ {s:"미나토", t:`그녀는 굳이 처음부터 달에 들어가 있지 않아도 문제없을 정도의 출연 구성이었습니다.`},
+ {s:"미나토", t:`그렇기에 피해자는 자신의 판단으로 달에 들어간 것입니다. 이런 일을 할 수 있는 사람은 일부 관계자뿐이지만,`},
+ {s:"미나토", t:`오늘 와 있는 배우나 스태프에게는 어려운 일일 것입니다. 이 범행은 '현장을 알고 있고', '현장에 있지 않으며', '달을 조작할 수 있는 자'에게만 성립합니다.`},
+ {s:"미나토", t:`그리고 그 조건을 충족하는 인물이야말로…… 바로 당신입니다.`},
+ {s:"토키토", t:`나는 토키토 센리이다! 그런 범행 따윈 한 적이 없어!`},
+ {choice:[
+   {label:"당신은 토키토 센리입니다", score:-2, reply:[
+     {s:"미나토", t:`당신이 토키토 센리라고 한다면…… 뭐, 그게 본명이겠죠.`}]},
+   {label:"당신은 카키자키 린고입니다", score:+5, reply:[
+     {s:"미나토", t:`이번 사건의 진범은 범행 예고를 내고 불가능 범죄를 말했다. 그 범인의 이름은…… 카키자키 린고. 바로 너야!!`}]},
+ ]},
+ {s:"미나토", t:`이것이……`},
+ {s:"미나토 / 츠키시로", t:`우리들의 결론이야. / 저희들의 결론입니다.`},
+];
+
+/* ============================================================
+   엔진
+   ============================================================ */
+const SPK={
+  "미나토":{c:"var(--mina)",side:"L"},
+  "츠키시로":{c:"var(--tsuki)",side:"L"},
+  "미나토 / 츠키시로":{c:"#a9e7ff",side:"L"},
+  "토키토":{c:"var(--toki)",side:"R"},
+};
+function spk(n){ return SPK[n]||{c:"#b8c0cc",side:"C"}; }
+
+const log=document.getElementById('log');
+const choicesEl=document.getElementById('choices');
+const hint=document.getElementById('hint');
+const stage=document.getElementById('stage');
+const scoreNum=document.getElementById('scoreNum');
+const scorebar=document.getElementById('scorebar');
+
+let i=0, queue=[], score=0, waiting=false, done=false, pendingGoto=null, pendingRetry=null, currentChoice=null;
+// id 라벨 인덱스 (분기 점프용)
+const LABEL={};
+STORY.forEach((st,k)=>{ if(st.id) LABEL[st.id]=k; });
+
+function bubble(name,text,badge){
+  const s=spk(name);
+  const row=document.createElement('div'); row.className='row '+s.side;
+  const b=document.createElement('div'); b.className='bubble'; b.style.borderColor=s.c;
+  const nm=document.createElement('div'); nm.className='name'; nm.style.color=s.c; nm.textContent=name;
+  const tx=document.createElement('div'); tx.className='txt'; tx.textContent=text;
+  b.appendChild(nm); b.appendChild(tx);
+  if(badge){
+    const bd=document.createElement('span'); bd.className='badge '+(badge>0?'up':'down');
+    bd.textContent='신용도 '+(badge>0?'+':'')+badge;
+    b.appendChild(bd);
+  }
+  row.appendChild(b); log.appendChild(row);
+  log.scrollTop=log.scrollHeight;
+}
+function sysline(text){
+  const row=document.createElement('div'); row.className='row C';
+  const d=document.createElement('div'); d.className='sys'; d.textContent=text;
+  row.appendChild(d); log.appendChild(row); log.scrollTop=log.scrollHeight;
+}
+function applyScore(delta){
+  if(!delta) return;
+  score+=delta; scoreNum.textContent=score;
+  scorebar.classList.remove('flash'); void scorebar.offsetWidth; scorebar.classList.add('flash');
+}
+
+function advance(){
+  if(waiting||done) return;
+  if(queue.length){
+    const q=queue.shift(); bubble(q.s,q.t,q.badge);
+    if(queue.length===0) afterQueue();
+    return;
+  }
+  stepForward();
+}
+function afterQueue(){
+  if(pendingRetry){ const c=pendingRetry; pendingRetry=null; showChoices(c); return; }  // 오답 재시도
+  if(pendingGoto!=null){ i=pendingGoto; pendingGoto=null; }  // 분기 점프
+  maybeChoice();
+}
+function stepForward(){
+  if(i>=STORY.length){ showEnding(); return; }
+  const step=STORY[i];
+  if(step.choice){ showChoices(step.choice); return; }
+  bubble(step.s, step.t, null); i++;
+  maybeChoice();
+}
+function maybeChoice(){
+  if(i<STORY.length && STORY[i].choice) showChoices(STORY[i].choice);
+}
+function showChoices(opts){
+  currentChoice=opts;
+  waiting=true; hint.style.display='none';
+  choicesEl.innerHTML='';
+  opts.forEach(o=>{
+    const btn=document.createElement('button');
+    btn.className='choice'; btn.textContent=o.label;
+    btn.addEventListener('click',()=>pick(o));
+    choicesEl.appendChild(btn);
+  });
+  choicesEl.style.display='flex';
+  log.scrollTop=log.scrollHeight;
+}
+function pick(o){
+  waiting=false; choicesEl.style.display='none'; choicesEl.innerHTML='';
+  hint.style.display='';
+  applyScore(o.score||0);
+  pendingGoto = (o.goto && (o.goto in LABEL)) ? LABEL[o.goto] : null;
+  pendingRetry = o.retry ? currentChoice : null;
+  if(!pendingRetry) i++;     // 재시도가 아니면 선택지 스텝 통과
+
+  if(o.reply && o.reply.length){
+    queue=o.reply.map((ln,idx)=>({
+      s:ln.s, t:ln.t,
+      badge: (idx===o.reply.length-1 && o.score) ? o.score : 0
+    }));
+    const q=queue.shift(); bubble(q.s,q.t,q.badge);          // 첫 응답 즉시 표시
+    if(queue.length===0) afterQueue();
+  }else{
+    queue=[];
+    if(o.score) sysline('신용도 '+(o.score>0?'+':'')+o.score);
+    if(pendingRetry){ afterQueue(); }                        // 응답 없는 오답: 선택지 재출현
+    else { if(pendingGoto!=null){ i=pendingGoto; pendingGoto=null; } advance(); }  // 즉시 다음 진행
+  }
+}
+function showEnding(){
+  done=true; hint.style.display='none';
+  const e=document.getElementById('ending');
+  e.innerHTML='';
+  const h=document.createElement('h2'); h.textContent='― 추궁 종료 ―';
+  const f=document.createElement('div'); f.className='fin'; f.textContent='최종 신용도 '+score;
+  const btn=document.createElement('button'); btn.textContent='처음부터 다시';
+  btn.addEventListener('click',()=>location.reload());
+  e.appendChild(h); e.appendChild(f); e.appendChild(btn);
+  e.style.display='flex';
+  e.scrollIntoView({behavior:'smooth'});
+}
+
+// 클릭으로 진행 (버튼 클릭은 제외)
+stage.addEventListener('click',e=>{ if(e.target.closest('button')) return; advance(); });
+
+advance();  // 첫 대사 시작
+</script>
+</body>
+</html>
